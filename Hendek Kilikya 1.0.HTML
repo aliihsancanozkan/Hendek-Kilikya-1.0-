@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <title>Hendek | Kilikya</title>
+    <style>
+        body { margin: 0; background: #1a1a1a; font-family: 'Georgia', serif; color: white; overflow: hidden; display: flex; justify-content: center; align-items: center; height: 100vh; }
+        #game-container { position: relative; width: 900px; height: 650px; border: 5px solid #5d4037; background: #c2b280; overflow: hidden; }
+        canvas { display: block; background: #c2b280; }
+        .overlay { position: absolute; inset: 0; background: rgba(0,0,0,0.85); display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; padding: 20px; z-index: 100; }
+        #intro-screen { z-index: 150; }
+        #tutorial-screen { z-index: 140; display: none; flex-direction: column; justify-content: center; align-items: center; text-align: center; background: rgba(0,0,0,0.95); }
+        #tutorial-screen p { font-size: 18px; margin: 20px; max-width: 600px; line-height: 1.4; }
+        #tutorial-screen small { color: #f1c40f; margin-top: 30px; }
+        #victory-screen, #defeat-screen { z-index: 160; display: none; flex-direction: column; justify-content: center; align-items: center; text-align: center; background: rgba(0,0,0,0.95); }
+        #victory-screen h1 { color: #2ecc71; font-size: 48px; }
+        #defeat-screen h1 { color: #e74c3c; font-size: 48px; }
+        .restart-btn { padding: 12px 25px; background: #8b4513; color: white; border: none; cursor: pointer; font-weight: bold; border-radius: 8px; margin-top: 20px; }
+        #letter-popup { position: absolute; top: 15%; left: 50%; transform: translateX(-50%); background: #f4e4bc; color: #2c1e1a; padding: 20px; border: 5px solid #8b4513; display: none; z-index: 200; width: 380px; text-align: center; box-shadow: 0 0 30px black; border-radius: 15px; }
+        #popup-warning { color: #c0392b; font-weight: bold; margin: 8px 0; font-size: 15px; background: #ffeaa7; padding: 4px; border-radius: 8px; display: inline-block; }
+        #popup-timer { font-size: 18px; font-weight: bold; margin: 10px 0 5px 0; background: #2c1e1a; color: #f4e4bc; display: inline-block; padding: 5px 15px; border-radius: 20px; }
+        .button-group { margin-top: 15px; display: flex; gap: 15px; justify-content: center; }
+        button { padding: 10px 20px; background: #8b4513; color: white; border: none; cursor: pointer; font-weight: bold; border-radius: 8px; transition: 0.3s; }
+        button:hover { background: #a0522d; }
+        #news-flash { position: absolute; top: 15px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,0.85); color: #f1c40f; padding: 6px 16px; border-radius: 30px; font-weight: bold; z-index: 150; font-size: 16px; white-space: nowrap; pointer-events: none; animation: fadeOut 5s forwards; border: 1px solid #f1c40f; }
+        @keyframes fadeOut { 0% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; visibility: hidden; } }
+        #custom-ui { position: absolute; top: 10px; right: 10px; background: rgba(0,0,0,0.7); padding: 6px 12px; border-radius: 10px; font-size: 14px; font-weight: bold; z-index: 60; backdrop-filter: blur(4px); border: 1px solid #8b4513; display: none; }
+    </style>
+</head>
+<body>
+<div id="game-container">
+    <div id="intro-screen" class="overlay">
+        <h1>🏛️ HENDEK | KİLİKYA</h1>
+        <button id="startBtn">Oyunu Başlat</button>
+    </div>
+    <div id="tutorial-screen" class="overlay">
+        <h2>📜 HİKAYE & REHBER</h2>
+        <div id="tutorial-content">
+            <p>🗓️ <strong>M.Ö. 75, Kilikya</strong><br>Romalı bir mühendis olarak, korsan lideri Zenicetes'i kalesine hapsetmekle görevlendirildin. Kalenin etrafına 8 hendek kazarak kaçış yollarını kesmelisin!</p>
+            <p>🕹️ <strong>Kontroller:</strong> WASD veya Yön Tuşları ile hareket, Boşluk ile hendek kazma (hendeğe yakınken).</p>
+            <p>🚢 <strong>Liman:</strong> Her 40 saniyede bir gemi gelir. Gazeteciyi takip ederek limana gidin, Gemi Kaptanı ile konuşup ödül alın.</p>
+            <p>⚠️ <strong>Düşman işçileri:</strong> Kazdığın hendekleri doldurmaya çalışırlar. Onları durdurmak için üzerlerine git (temas et).</p>
+            <p>🏆 <strong>Kazanma:</strong> 8 hendeği tamamlayın. <strong>Kaybetme:</strong> Zenicetes kazılmamış bir hendeğe temas edip kaçarsa (rastgele şans).</p>
+            <p>💡 <strong>İpucu:</strong> 6 hendekten sonra Zenicetes hızlanır! Dikkatli olun.</p>
+        </div>
+        <small>⚡ Boşluk tuşuna basarak devam edin...</small>
+    </div>
+    <div id="victory-screen" class="overlay">
+        <h1>🏆 KAZANDIN! 🏆</h1>
+        <p>Zenicetes ve ordusunu kalesine kıstırdın, artık kaçacak yerleri yok!</p>
+        <button class="restart-btn" onclick="location.reload()">Yeniden Oyna</button>
+    </div>
+    <div id="defeat-screen" class="overlay">
+        <h1>💀 KAYBETTİN! 💀</h1>
+        <p>Zenicetes kaçıp kurtuldu!</p>
+        <button class="restart-btn" onclick="location.reload()">Yeniden Oyna</button>
+    </div>
+    <div id="letter-popup">
+        <h3 id="popup-title">📜 Gemi Limanda!</h3>
+        <div id="popup-warning" style="display:none;">⚠️ Hızlı karar ver, gemi kalkıyor! ⚠️</div>
+        <p id="popup-text">Takviye malzemeleri geldi, gelmek ister misin?</p>
+        <div id="popup-timer">Kalan süre: 30s</div>
+        <div class="button-group">
+            <button id="btn-yes">EVET</button>
+            <button id="btn-no">ŞİMDİ DEĞİL</button>
+        </div>
+    </div>
+    <div id="custom-ui">📦 Erzak: <span id="mats">30</span></div>
+    <canvas id="gameCanvas" width="900" height="650"></canvas>
+</div>
+
+<script>
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+
+let state = "INTRO"; 
+let materials = 30;
+let shipCountdown = 40;
+let shipStayTimer = 31;
+let shipVisitCount = 0;
+let keys = {};
+let isShipReady = false;
+let isShipMissionActive = false;
+let gameActive = false;
+let spaceBlockTimer = 0;
+
+// YALAN MEKANİĞİ
+let firstShipNoSelected = false;
+let liarHit = false;
+
+// GEMİ KAPTANI
+let captain = { active: false, x: 50, y: 310, rewardGiven: false };
+let doubleDig = false;
+let tutorialStep = 0;
+
+let player = { x: 450, y: 550, speed: 4.5 };
+let zenicetes = { 
+    x: 450, y: 300, speed: 0.22, 
+    targetPos: null, speechTimer: 0, speechText: "Ahhh, tamam ya tamam kaçmıyorum!" 
+};
+let messenger = { 
+    x: 50, y: 325, active: false, reachedPlayer: false, goingBack: false, 
+    speechTimer: 0, speechText: "", name: "Gazeteci",
+    waitingDecision: false, confirmed: false, hasExclamation: false,
+    targetStandX: 0, urgentWarningShown: false, noAnswerYet: false,
+    inShipMission: false, shipMissionX: 0, shipMissionY: 0,
+    shipMissionTargetX: 0, shipMissionTargetY: 0, shipMissionWalk: false,
+    shipMissionSpeech: "", shipMissionTimer: 0, normalEntry: true,
+    entryType: "normal"
+};
+let bridge = { x: 0, y: 270, w: 150, h: 100 };
+let timerBox = { x: 15, y: 285, w: 100, h: 70 };
+let confusedWorker = { x: -50, y: -50, active: false, state: "COMING", timer: 0, text: "Nereyi kazalım patron, anlamadık.", targetX: 0, targetY: 0, startCorner: {x:0, y:0} };
+let ourWorkers = [];
+let enemyLegions = [];
+let shipObstacles = [];
+let edges = [];
+const center = { x: 450, y: 300 };
+const radius = 180;
+for(let i=0; i<8; i++) {
+    let a1 = (i*45)*Math.PI/180; let a2 = ((i+1)*45)*Math.PI/180;
+    edges.push({ id: i, x1: center.x+Math.cos(a1)*radius, y1: center.y+Math.sin(a1)*radius, x2: center.x+Math.cos(a2)*radius, y2: center.y+Math.sin(a2)*radius, isDug: false, isDigging: false });
+}
+function generateShipObstacles() { shipObstacles = []; }
+
+function startGameAfterTutorial() {
+    state = "MAIN";
+    document.getElementById("tutorial-screen").style.display = "none";
+    document.getElementById("custom-ui").style.display = "block";
+    gameActive = true;
+    isShipReady = false; isShipMissionActive = false;
+    firstShipNoSelected = false; liarHit = false;
+    doubleDig = false;
+    captain.rewardGiven = false;
+    captain.active = false;
+    shipStayTimer = 31;
+    shipCountdown = 40;
+    shipVisitCount = 0;
+    zenicetes.speed = 0.22;
+    zenicetes.x = 450; zenicetes.y = 300;
+    player.x = 450; player.y = 550;
+    for(let e of edges) { e.isDug = false; e.isDigging = false; }
+    ourWorkers = [];
+    enemyLegions = [];
+    spaceBlockTimer = 15;
+    
+    setInterval(() => {
+        if(!gameActive) return;
+        if(state === "MAIN") {
+            if(!isShipReady && !isShipMissionActive && !messenger.active) {
+                if(shipCountdown > 0) shipCountdown--;
+            }
+            if((isShipReady || messenger.active) && !isShipMissionActive) {
+                if(shipStayTimer > 0) shipStayTimer--;
+            }
+            if(shipStayTimer <= 0 && isShipReady) {
+                isShipReady = false;
+                shipCountdown = 40;
+                shipStayTimer = 31;
+                if(messenger.confirmed && !liarHit) {
+                    liarHit = true;
+                    messenger.confirmed = false;
+                }
+                messenger.confirmed = false;
+            }
+        }
+        
+        if(state === "MAIN" && messenger.active && messenger.waitingDecision && !messenger.goingBack) {
+            const timerDiv = document.getElementById("popup-timer");
+            const warningDiv = document.getElementById("popup-warning");
+            if(timerDiv) timerDiv.innerText = `Kalan süre: ${Math.max(0, shipStayTimer)}s`;
+            if(shipStayTimer <= 5 && !messenger.urgentWarningShown) {
+                messenger.urgentWarningShown = true;
+                if(warningDiv) warningDiv.style.display = "block";
+            } else if(shipStayTimer > 5 && warningDiv) warningDiv.style.display = "none";
+            if(shipStayTimer <= 0 && messenger.waitingDecision) {
+                document.getElementById("letter-popup").style.display = "none";
+                messenger.waitingDecision = false;
+                messenger.speechText = "Hadi hızlı olmalıyız!";
+                messenger.speechTimer = 90;
+                setTimeout(() => { messenger.goingBack = true; messenger.confirmed = true; }, 1000);
+            }
+        }
+        
+        if(state === "MAIN" && gameActive) {
+            let dugCount = edges.filter(e => e.isDug).length;
+            let spawnChance = (dugCount >= 6) ? 0.35 : (dugCount >= 4 ? 0.12 : 0);
+            if(Math.random() < spawnChance) spawnEnemyLegion();
+            if(messenger.active && !messenger.goingBack && !messenger.waitingDecision && shipStayTimer <= 5) {
+                messenger.goingBack = true; messenger.confirmed = false;
+                document.getElementById("letter-popup").style.display = "none";
+            }
+            if(dugCount >= 6 && zenicetes.speed === 0.22) {
+                zenicetes.speed = 0.35;
+            } else if(dugCount < 6 && zenicetes.speed !== 0.22) {
+                zenicetes.speed = 0.22;
+            }
+            if(dugCount === 8 && gameActive) {
+                gameActive = false;
+                document.getElementById("victory-screen").style.display = "flex";
+            }
+        }
+    }, 1000);
+    requestAnimationFrame(gameLoop);
+}
+
+function spawnEnemyLegion() {
+    let target = edges.filter(e => e.isDug && !enemyLegions.some(l => l.target === e))[0];
+    if(!target) return;
+    let legion = { target: target, soldiers: [], timer: 0 };
+    for(let i=0; i<6; i++) legion.soldiers.push({ x: center.x + (Math.random()*20-10), y: center.y + (Math.random()*20-10) });
+    enemyLegions.push(legion);
+}
+
+function acceptShip(choice) {
+    document.getElementById("letter-popup").style.display = "none";
+    messenger.waitingDecision = false;
+    if(shipVisitCount === 0 && !choice && !firstShipNoSelected) {
+        firstShipNoSelected = true;
+        messenger.speechText = "Sen bilirsin ama yine de gelmeni öneririm, sonuçta bu kazımın ilk erzak gemisi, o olmadan zorlanabilirsin. Eğer kararını değiştirirsen gemi kalkana kadar yanımıza gelebilirsin.";
+        messenger.speechTimer = 240;
+        messenger.noAnswerYet = true;
+        messenger.confirmed = false;
+        messenger.entryType = "no";
+        setTimeout(() => { if(!messenger.waitingDecision) messenger.goingBack = true; }, 3000);
+        return;
+    }
+    if(choice) {
+        messenger.speechText = "Beni takip et!";
+        messenger.speechTimer = 90;
+        messenger.confirmed = true;
+        messenger.goingBack = true;
+        messenger.normalEntry = true;
+        messenger.entryType = "normal";
+    } else {
+        messenger.speechText = "Yine de sen bilirsin, istersen gemi kalkana kadar yine de gelebilirsin.";
+        messenger.speechTimer = 120;
+        messenger.noAnswerYet = true;
+        messenger.confirmed = false;
+        messenger.normalEntry = false;
+        messenger.entryType = "no";
+        setTimeout(() => { if(!messenger.waitingDecision) messenger.goingBack = true; }, 2000);
+    }
+}
+
+function distToSegment(p, v, w) {
+    let l2 = Math.pow(v.x - w.x, 2) + Math.pow(v.y - w.y, 2);
+    if (l2 === 0) return Math.hypot(p.x - v.x, p.y - v.y);
+    let t = Math.max(0, Math.min(1, ((p.x - v.x) * (w.x - v.x) + (p.y - v.y) * (w.y - v.y)) / l2));
+    return Math.hypot(p.x - (v.x + t * (w.x - v.x)), p.y - (v.y + t * (w.y - v.y)));
+}
+
+function gameLoop() {
+    ctx.clearRect(0,0,900,650);
+    if(state === "MAIN" && gameActive) drawMain();
+    else if(state === "SHIP_SCREEN" && gameActive) drawShipMission();
+    requestAnimationFrame(gameLoop);
+}
+
+function drawSpeechBubble(x, y, text) {
+    const maxWidth = 200;
+    const lineHeight = 20;
+    ctx.font = "bold 14px Arial";
+    ctx.textAlign = "center";
+    let words = text.split(' ');
+    let lines = [];
+    let currentLine = '';
+    for(let i = 0; i < words.length; i++) {
+        let testLine = currentLine + (currentLine ? ' ' : '') + words[i];
+        let metrics = ctx.measureText(testLine);
+        if(metrics.width > maxWidth && currentLine !== '') {
+            lines.push(currentLine);
+            currentLine = words[i];
+        } else {
+            currentLine = testLine;
+        }
+    }
+    lines.push(currentLine);
+    let lineCount = lines.length;
+    let w = maxWidth + 20;
+    let h = lineHeight * lineCount + 20;
+    let bubbleX = x;
+    let bubbleY = y - h - 15;
+    if(bubbleX - w/2 < 0) bubbleX = w/2;
+    if(bubbleX + w/2 > 900) bubbleX = 900 - w/2;
+    if(bubbleY < 0) bubbleY = 10;
+    ctx.fillStyle = "white";
+    ctx.beginPath(); ctx.roundRect(bubbleX - w/2, bubbleY, w, h, 8); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(x, bubbleY + h); ctx.lineTo(x - 8, bubbleY + h - 10); ctx.lineTo(x + 8, bubbleY + h - 10); ctx.fill();
+    ctx.fillStyle = "black";
+    for(let i = 0; i < lines.length; i++) {
+        ctx.fillText(lines[i], bubbleX, bubbleY + 20 + i * lineHeight);
+    }
+    ctx.textAlign = "left";
+}
+
+function drawMain() {
+    const dialogueActive = (messenger.active && messenger.waitingDecision && !messenger.goingBack);
+    const everythingFrozen = isShipMissionActive;
+    
+    if(spaceBlockTimer > 0) spaceBlockTimer--;
+    
+    ctx.fillStyle = "#8b4513";
+    ctx.fillRect(bridge.x, bridge.y, bridge.w, bridge.h);
+    ctx.fillStyle = "#5d4037";
+    ctx.fillRect(bridge.x, bridge.y, bridge.w, 12);
+    ctx.fillRect(bridge.x, bridge.y + bridge.h - 12, bridge.w, 12);
+    
+    let boxColor, displayText, displayValue;
+    if (isShipMissionActive) {
+        boxColor = "#2980b9";
+        displayText = "Gemiye:";
+        displayValue = shipCountdown + "s";
+    } else if (isShipReady && shipStayTimer > 0) {
+        boxColor = (shipStayTimer <= 5) ? "#c0392b" : "#27ae60";
+        displayText = "Kalkışa:";
+        displayValue = shipStayTimer + "s";
+    } else if (messenger.active && shipStayTimer > 0) {
+        boxColor = (shipStayTimer <= 5) ? "#c0392b" : "#27ae60";
+        displayText = "Kalkışa:";
+        displayValue = shipStayTimer + "s";
+    } else {
+        boxColor = "#2980b9";
+        displayText = "Gemiye:";
+        displayValue = shipCountdown + "s";
+    }
+    ctx.fillStyle = boxColor;
+    ctx.beginPath(); ctx.roundRect(timerBox.x, timerBox.y, timerBox.w, timerBox.h, 10); ctx.fill();
+    ctx.fillStyle = "white"; ctx.font = "bold 16px Arial"; ctx.textAlign = "center";
+    ctx.fillText(displayText, timerBox.x + timerBox.w/2, timerBox.y + 28);
+    ctx.font = "bold 22px Arial";
+    ctx.fillText(displayValue, timerBox.x + timerBox.w/2, timerBox.y + 58);
+    
+    edges.forEach(e => {
+        ctx.strokeStyle = e.isDug ? "#4e342e" : (e.isDigging ? "rgba(241,196,15,0.4)" : "rgba(0,0,0,0.05)");
+        ctx.lineWidth = 22;
+        ctx.beginPath(); ctx.moveTo(e.x1, e.y1); ctx.lineTo(e.x2, e.y2); ctx.stroke();
+    });
+    
+    ourWorkers.forEach((w, i) => {
+        if(!everythingFrozen && !dialogueActive) { w.x += (w.tx - w.x)*0.1; w.y += (w.ty - w.y)*0.1; }
+        ctx.fillStyle = "#3498db"; ctx.beginPath(); ctx.arc(w.x, w.y, 5, 0, Math.PI*2); ctx.fill();
+        if(i===0 && !everythingFrozen && !dialogueActive) {
+            w.prog += 0.05;
+            if(w.prog >= 30) {
+                w.target.isDug = true; w.target.isDigging = false;
+                if(distToSegment(player, {x:w.target.x1,y:w.target.y1}, {x:w.target.x2,y:w.target.y2}) < 25) {
+                    let pushAngle = Math.atan2(player.y - center.y, player.x - center.x);
+                    player.x += Math.cos(pushAngle)*55; player.y += Math.sin(pushAngle)*55;
+                }
+                ourWorkers = [];
+            }
+        }
+    });
+    
+    if(!everythingFrozen && !dialogueActive) {
+        enemyLegions.forEach((legion, idx) => {
+            let midX = (legion.target.x1+legion.target.x2)/2, midY = (legion.target.y1+legion.target.y2)/2;
+            let allReached = true;
+            legion.soldiers.forEach((s, sIdx) => {
+                let tx = midX + (sIdx*12-30), ty = midY + (sIdx*2-5), d = Math.hypot(tx-s.x, ty-s.y);
+                if(d > 5) { s.x += (tx-s.x)/d * 1.3; s.y += (ty-s.y)/d * 1.3; allReached = false; }
+                ctx.fillText("⚔️", s.x-8, s.y+5);
+            });
+            if(allReached) {
+                legion.timer += 1/60;
+                ctx.fillStyle = "red"; ctx.fillRect(midX-20, midY-35, (legion.timer/15)*40, 6);
+                if(legion.timer >= 15) { legion.target.isDug = false; enemyLegions.splice(idx,1); }
+            }
+            if(Math.hypot(player.x-midX, player.y-midY) < 45) enemyLegions.splice(idx,1);
+        });
+    } else {
+        enemyLegions.forEach(legion => {
+            let midX = (legion.target.x1+legion.target.x2)/2, midY = (legion.target.y1+legion.target.y2)/2;
+            legion.soldiers.forEach(s => ctx.fillText("⚔️", s.x-8, s.y+5));
+            ctx.fillStyle = "red"; ctx.fillRect(midX-20, midY-35, (legion.timer/15)*40, 6);
+        });
+    }
+    
+    // ZENICETES AI (basit + %50 kaçış)
+    if(!everythingFrozen && !dialogueActive) {
+        if(!zenicetes.targetPos) {
+            let open = edges.filter(e => !e.isDug);
+            if(open.length > 0) {
+                let candidates = open.map(e => {
+                    let midX = (e.x1+e.x2)/2, midY = (e.y1+e.y2)/2;
+                    return {x:midX, y:midY, dist: Math.hypot(zenicetes.x-midX, zenicetes.y-midY)};
+                });
+                candidates.sort((a,b) => b.dist - a.dist);
+                let top = candidates.slice(0,3);
+                if(top.length) zenicetes.targetPos = top[Math.floor(Math.random()*top.length)];
+            }
+        } else {
+            let angle = Math.atan2(zenicetes.targetPos.y - zenicetes.y, zenicetes.targetPos.x - zenicetes.x);
+            let nX = zenicetes.x + Math.cos(angle) * zenicetes.speed;
+            let nY = zenicetes.y + Math.sin(angle) * zenicetes.speed;
+            let hitWorker = ourWorkers.find(w => Math.hypot(nX-w.x, nY-w.y) < 18);
+            let hitDigging = edges.find(e => e.isDigging && distToSegment({x:nX,y:nY}, {x:e.x1,y:e.y1}, {x:e.x2,y:e.y2}) < 25);
+            let hitFinished = edges.find(e => e.isDug && distToSegment({x:nX,y:nY}, {x:e.x1,y:e.y1}, {x:e.x2,y:e.y2}) < 20);
+            
+            // Kazılmamış ve inşaat halinde olmayan hendeğe temas ederse %50 kaçış
+            let openEdge = edges.find(e => !e.isDug && !e.isDigging && distToSegment({x:nX,y:nY}, {x:e.x1,y:e.y1}, {x:e.x2,y:e.y2}) < 15);
+            if(openEdge && gameActive) {
+                if(Math.random() < 0.5) {
+                    gameActive = false;
+                    document.getElementById("defeat-screen").style.display = "flex";
+                    return;
+                }
+            }
+            
+            if(hitWorker && hitDigging) {
+                let pushAngle = Math.atan2(center.y - zenicetes.y, center.x - zenicetes.x);
+                zenicetes.x += Math.cos(pushAngle)*60; zenicetes.y += Math.sin(pushAngle)*60;
+                zenicetes.targetPos = null; zenicetes.speechTimer = 120;
+            } else if(hitWorker || hitDigging || hitFinished) {
+                zenicetes.targetPos = null; zenicetes.x -= Math.cos(angle)*2; zenicetes.y -= Math.sin(angle)*2;
+            } else { zenicetes.x = nX; zenicetes.y = nY; }
+        }
+    }
+    ctx.fillStyle = "purple"; ctx.fillRect(zenicetes.x-11, zenicetes.y-11, 22, 22);
+    ctx.fillStyle = "white"; ctx.font = "bold 12px Arial"; ctx.fillText("Zenicetes", zenicetes.x, zenicetes.y-15);
+    if(zenicetes.speechTimer > 0) { drawSpeechBubble(zenicetes.x, zenicetes.y, zenicetes.speechText); zenicetes.speechTimer--; }
+    
+    if(confusedWorker.active && !everythingFrozen && !dialogueActive) {
+        if(confusedWorker.state === "COMING") {
+            confusedWorker.x += (confusedWorker.targetX - confusedWorker.x)*0.1;
+            confusedWorker.y += (confusedWorker.targetY - confusedWorker.y)*0.1;
+            if(Math.hypot(confusedWorker.targetX - confusedWorker.x, confusedWorker.targetY - confusedWorker.y) < 5) confusedWorker.state = "TALKING";
+        } else if(confusedWorker.state === "TALKING") {
+            confusedWorker.timer--; drawSpeechBubble(confusedWorker.x, confusedWorker.y, confusedWorker.text);
+            if(confusedWorker.timer <= 0) confusedWorker.state = "GOING";
+        } else if(confusedWorker.state === "GOING") {
+            confusedWorker.x += (confusedWorker.startCorner.x - confusedWorker.x)*0.1;
+            confusedWorker.y += (confusedWorker.startCorner.y - confusedWorker.y)*0.1;
+            if(Math.hypot(confusedWorker.startCorner.x - confusedWorker.x, confusedWorker.startCorner.y - confusedWorker.y) < 5) confusedWorker.active = false;
+        }
+        ctx.fillStyle = "#3498db"; ctx.beginPath(); ctx.arc(confusedWorker.x, confusedWorker.y, 8, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle = "white"; ctx.font = "bold 10px Arial"; ctx.fillText("İşçi", confusedWorker.x, confusedWorker.y-12);
+    } else if(confusedWorker.active) {
+        ctx.fillStyle = "#3498db"; ctx.beginPath(); ctx.arc(confusedWorker.x, confusedWorker.y, 8, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle = "white"; ctx.fillText("İşçi", confusedWorker.x, confusedWorker.y-12);
+    }
+    
+    let nx = player.x, ny = player.y;
+    if(!everythingFrozen && !dialogueActive) {
+        if(keys["KeyW"] || keys["ArrowUp"]) ny -= player.speed;
+        if(keys["KeyS"] || keys["ArrowDown"]) ny += player.speed;
+        if(keys["KeyA"] || keys["ArrowLeft"]) nx -= player.speed;
+        if(keys["KeyD"] || keys["ArrowRight"]) nx += player.speed;
+        nx = Math.min(885, Math.max(15, nx));
+        ny = Math.min(635, Math.max(15, ny));
+        if(!edges.some(e => e.isDug && distToSegment({x:nx,y:ny}, {x:e.x1,y:e.y1}, {x:e.x2,y:e.y2}) < 20)) {
+            player.x = nx; player.y = ny;
+        }
+    }
+    
+    const isOnBridgeInterior = (player.x < 20 && player.y > bridge.y+12 && player.y < bridge.y+bridge.h-12);
+    if(isOnBridgeInterior && !dialogueActive && state === "MAIN" && !isShipMissionActive && isShipReady && shipStayTimer > 0 && gameActive) {
+        state = "SHIP_SCREEN";
+        isShipMissionActive = true;
+        isShipReady = false;
+        player.x = 850; player.y = 325;
+        messenger.inShipMission = true;
+        // Her yeni liman ziyaretinde kaptanın konuşmasını yeniden aktif et
+        captain.rewardGiven = false;
+        captain.active = false;
+        if(messenger.entryType === "normal") {
+            messenger.shipMissionX = 800; messenger.shipMissionY = 325;
+            messenger.shipMissionTargetX = 50; messenger.shipMissionTargetY = 280;
+            messenger.shipMissionWalk = true;
+            messenger.shipMissionSpeech = "Gidelim!";
+            messenger.shipMissionTimer = 90;
+        } else {
+            messenger.shipMissionX = 60; messenger.shipMissionY = 280;
+            messenger.shipMissionWalk = false;
+            messenger.shipMissionSpeech = "Fikrini değiştirdin demek!";
+            messenger.shipMissionTimer = 90;
+        }
+        messenger.confirmed = false; messenger.noAnswerYet = false; messenger.active = false;
+    }
+    
+    if(gameActive && !everythingFrozen && !dialogueActive && keys["Space"] && spaceBlockTimer === 0 && (ourWorkers.length === 0 || (doubleDig && ourWorkers.length < 16)) && !confusedWorker.active) {
+        let touchingEdges = edges.filter(e => !e.isDug && !e.isDigging && distToSegment(player, {x:e.x1,y:e.y1}, {x:e.x2,y:e.y2}) < 25);
+        if(touchingEdges.length > 0 && materials >= 10) {
+            let s = touchingEdges[Math.floor(Math.random()*touchingEdges.length)];
+            s.isDigging = true; materials -= 10;
+            let midX = (s.x1+s.x2)/2, midY = (s.y1+s.y2)/2;
+            let ang = Math.atan2(s.y2-s.y1, s.x2-s.x1);
+            for(let i=0; i<8; i++) {
+                ourWorkers.push({
+                    x: Math.random()*900, y: 700,
+                    tx: midX + Math.cos(ang+Math.PI/2)*((i<4?-30:30)) + Math.cos(ang)*((i%4)*18-27),
+                    ty: midY + Math.sin(ang+Math.PI/2)*((i<4?-30:30)) + Math.sin(ang)*((i%4)*18-27),
+                    target: s, prog: 0
+                });
+            }
+            if(doubleDig && touchingEdges.length >= 2 && materials >= 10) {
+                let s2 = touchingEdges[Math.floor(Math.random()*touchingEdges.length)];
+                if(s2 !== s) {
+                    s2.isDigging = true; materials -= 10;
+                    let midX2 = (s2.x1+s2.x2)/2, midY2 = (s2.y1+s2.y2)/2;
+                    let ang2 = Math.atan2(s2.y2-s2.y1, s2.x2-s2.x1);
+                    for(let i=0; i<8; i++) {
+                        ourWorkers.push({
+                            x: Math.random()*900, y: 700,
+                            tx: midX2 + Math.cos(ang2+Math.PI/2)*((i<4?-30:30)) + Math.cos(ang2)*((i%4)*18-27),
+                            ty: midY2 + Math.sin(ang2+Math.PI/2)*((i<4?-30:30)) + Math.sin(ang2)*((i%4)*18-27),
+                            target: s2, prog: 0
+                        });
+                    }
+                }
+            }
+        } else if(touchingEdges.length === 0) {
+            confusedWorker.active = true; confusedWorker.state = "COMING"; confusedWorker.timer = 150;
+            let cx = (player.x < 450) ? -20 : 920, cy = (player.y < 325) ? -20 : 670;
+            confusedWorker.x = cx; confusedWorker.y = cy; confusedWorker.startCorner = {x:cx, y:cy};
+            confusedWorker.targetX = player.x + (player.x < 450 ? 40 : -40); confusedWorker.targetY = player.y;
+        }
+        keys["Space"] = false;
+    }
+    
+    if(!isShipReady && !isShipMissionActive && shipCountdown <= 0 && !messenger.active && state === "MAIN" && gameActive) {
+        messenger.active = true;
+        messenger.x = bridge.x + 20; messenger.y = bridge.y + bridge.h/2 - 10;
+        messenger.targetStandX = bridge.x + bridge.w + 30;
+        messenger.reachedPlayer = false; messenger.goingBack = false; messenger.confirmed = false;
+        messenger.hasExclamation = false; messenger.urgentWarningShown = false; messenger.noAnswerYet = false;
+        messenger.normalEntry = true;
+        messenger.entryType = "normal";
+        shipStayTimer = 30;
+        shipCountdown = 40;
+        let flash = document.createElement("div");
+        flash.id = "news-flash";
+        flash.innerText = "📢 GAZETECİ GELDİ! KÖPRÜYE GİT";
+        document.getElementById("game-container").appendChild(flash);
+        setTimeout(() => { if(flash) flash.remove(); }, 5000);
+    }
+    
+    if(messenger.active) {
+        if(!messenger.reachedPlayer && !messenger.goingBack && messenger.x < messenger.targetStandX) {
+            messenger.x += 1.2;
+            if(messenger.x >= messenger.targetStandX) { messenger.x = messenger.targetStandX; messenger.hasExclamation = true; }
+        }
+        if(messenger.goingBack) {
+            let tx = bridge.x + 20, ty = bridge.y + bridge.h/2 - 10;
+            let ang = Math.atan2(ty - messenger.y, tx - messenger.x);
+            messenger.x += Math.cos(ang)*3; messenger.y += Math.sin(ang)*3;
+            if(Math.hypot(tx-messenger.x, ty-messenger.y) < 10) {
+                messenger.active = false;
+                isShipReady = true;
+            }
+        }
+        ctx.fillStyle = "#e74c3c"; ctx.fillRect(messenger.x-10, messenger.y-10, 20, 20);
+        ctx.fillStyle = "white"; ctx.font = "bold 12px Arial"; ctx.fillText("Gazeteci", messenger.x, messenger.y-15);
+        if(messenger.hasExclamation && !dialogueActive) {
+            ctx.fillStyle = "yellow"; ctx.font = "bold 20px Arial"; ctx.fillText("!", messenger.x, messenger.y-30);
+        }
+        if(!dialogueActive && !messenger.reachedPlayer && !messenger.goingBack && messenger.hasExclamation && Math.hypot(player.x-messenger.x, player.y-messenger.y) < 40) {
+            messenger.reachedPlayer = true; messenger.waitingDecision = true; messenger.hasExclamation = false;
+            document.getElementById("popup-warning").style.display = "none";
+            let uyari = liarHit ? "Geçen sefer söz verip gelmedin, umarım bu sefer gelirsin, " : "";
+            document.getElementById("popup-title").innerHTML = "📜 Gemi Limanda!";
+            document.getElementById("popup-text").innerHTML = uyari + "Takviye malzemeleri geldi, gelmek ister misin?";
+            document.getElementById("popup-timer").innerText = `Kalan süre: ${shipStayTimer}s`;
+            document.getElementById("letter-popup").style.display = "block";
+        }
+        if(messenger.speechTimer > 0) { drawSpeechBubble(messenger.x, messenger.y, messenger.speechText); messenger.speechTimer--; }
+    }
+    
+    ctx.fillStyle = "#e67e22"; ctx.fillRect(player.x-12, player.y-12, 25, 25);
+    ctx.fillStyle = "white"; ctx.font = "bold 12px Arial"; ctx.fillText("Sen", player.x, player.y-15);
+    if(dialogueActive) { ctx.fillStyle = "rgba(0,0,0,0.65)"; ctx.fillRect(0,0,900,650); }
+    document.getElementById("mats").innerText = materials;
+    ctx.textAlign = "left";
+}
+
+function drawShipMission() {
+    ctx.fillStyle = "#2ecc71"; ctx.fillRect(0,0,900,650);
+    ctx.fillStyle = "#9b7653"; ctx.fillRect(0,280,900,90);
+    
+    ctx.fillStyle = "#8b4513";
+    ctx.fillRect(0,230,100,160);
+    ctx.fillStyle = "black";
+    ctx.font = "bold 20px Arial";
+    ctx.fillText("ERZAK GEMİSİ", 50, 215);
+    
+    let captainX = 50, captainY = 310;
+    ctx.fillStyle = "#f39c12";
+    ctx.fillRect(captainX-8, captainY-8, 16, 16);
+    ctx.fillStyle = "white";
+    ctx.font = "bold 12px Arial";
+    ctx.fillText("Gemi Kaptanı", captainX-20, captainY-12);
+    
+    let distToCaptain = Math.hypot(player.x - captainX, player.y - captainY);
+    // Kaptan konuşması: rewardGiven false ise (her liman girişinde sıfırlanır)
+    if(distToCaptain < 40 && !captain.rewardGiven && !captain.active && gameActive) {
+        captain.active = true;
+        captain.rewardGiven = true;
+        let rewardText = "";
+        let rewardAmount = 0;
+        if(shipVisitCount === 0) {
+            rewardAmount = 40;
+            rewardText = "İlk sefer için 40 erzak getirdim!";
+        } else if(shipVisitCount === 1) {
+            rewardAmount = 0;
+            rewardText = "Bu sefer ekstra işçi getirdim! Artık iki hendek aynı anda kazabilirsiniz.";
+            doubleDig = true;
+        } else {
+            rewardAmount = 30;
+            rewardText = "Bu sefer 30 erzak getirdim.";
+        }
+        if(rewardAmount > 0) materials += rewardAmount;
+        document.getElementById("popup-title").innerHTML = "🚢 Gemi Kaptanı";
+        document.getElementById("popup-text").innerHTML = rewardText + (rewardAmount > 0 ? ` (+${rewardAmount} erzak)` : "");
+        document.getElementById("popup-timer").style.display = "none";
+        const btnGroup = document.querySelector("#letter-popup .button-group");
+        btnGroup.innerHTML = '<button id="captain-ok">Tamam</button>';
+        document.getElementById("letter-popup").style.display = "block";
+        isShipMissionActive = true;
+        const okBtn = document.getElementById("captain-ok");
+        okBtn.onclick = () => {
+            document.getElementById("letter-popup").style.display = "none";
+            document.getElementById("popup-timer").style.display = "block";
+            btnGroup.innerHTML = '<button id="btn-yes">EVET</button><button id="btn-no">ŞİMDİ DEĞİL</button>';
+            document.getElementById("btn-yes").onclick = () => acceptShip(true);
+            document.getElementById("btn-no").onclick = () => acceptShip(false);
+            isShipMissionActive = false;
+            captain.active = false;
+            state = "MAIN";
+            player.x = 100; player.y = 550;
+            messenger.inShipMission = false;
+            isShipMissionActive = false;
+            isShipReady = false;
+            messenger.noAnswerYet = false;
+            messenger.confirmed = false;
+            shipCountdown = 40;
+            shipStayTimer = 31;
+            shipVisitCount++;
+        };
+    }
+    
+    if(messenger.inShipMission) {
+        if(messenger.shipMissionWalk) {
+            let dx = messenger.shipMissionTargetX - messenger.shipMissionX;
+            let dy = messenger.shipMissionTargetY - messenger.shipMissionY;
+            let dist = Math.hypot(dx, dy);
+            if(dist > 3) {
+                let step = Math.min(3, dist);
+                messenger.shipMissionX += (dx/dist) * step;
+                messenger.shipMissionY += (dy/dist) * step;
+            } else { messenger.shipMissionWalk = false; }
+        }
+        ctx.fillStyle = "#e74c3c"; ctx.fillRect(messenger.shipMissionX-10, messenger.shipMissionY-10, 20, 20);
+        ctx.fillStyle = "white"; ctx.font = "bold 12px Arial"; ctx.fillText("Gazeteci", messenger.shipMissionX, messenger.shipMissionY-15);
+        if(messenger.shipMissionTimer > 0) {
+            drawSpeechBubble(messenger.shipMissionX, messenger.shipMissionY, messenger.shipMissionSpeech);
+            messenger.shipMissionTimer--;
+        }
+    } else {
+        ctx.fillStyle = "#e74c3c"; ctx.fillRect(800-10, 325-10, 20, 20);
+        ctx.fillStyle = "white"; ctx.fillText("Gazeteci", 800, 310);
+    }
+    
+    let nx = player.x, ny = player.y;
+    if(keys["KeyW"] || keys["ArrowUp"]) ny -= 5;
+    if(keys["KeyS"] || keys["ArrowDown"]) ny += 5;
+    if(keys["KeyA"] || keys["ArrowLeft"]) nx -= 5;
+    if(keys["KeyD"] || keys["ArrowRight"]) nx += 5;
+    nx = Math.min(885, Math.max(15, nx));
+    ny = Math.min(635, Math.max(15, ny));
+    player.x = nx; player.y = ny;
+    
+    if(captain.active) {
+        ctx.fillStyle = "rgba(0,0,0,0.65)";
+        ctx.fillRect(0,0,900,650);
+    }
+    
+    ctx.fillStyle = "#e67e22"; ctx.fillRect(player.x-12, player.y-12, 25, 25);
+    ctx.fillStyle = "white"; ctx.font = "bold 12px Arial"; ctx.fillText("Sen", player.x, player.y-15);
+    ctx.textAlign = "left";
+}
+
+// Tutorial ve başlangıç
+document.getElementById("startBtn").addEventListener("click", () => {
+    document.getElementById("intro-screen").style.display = "none";
+    document.getElementById("tutorial-screen").style.display = "flex";
+    tutorialStep = 0;
+    window.addEventListener("keydown", onTutorialKey);
+});
+function onTutorialKey(e) {
+    if(e.code === "Space") {
+        tutorialStep++;
+        if(tutorialStep >= 1) {
+            window.removeEventListener("keydown", onTutorialKey);
+            startGameAfterTutorial();
+        }
+    }
+}
+document.getElementById("btn-yes").addEventListener("click", () => acceptShip(true));
+document.getElementById("btn-no").addEventListener("click", () => acceptShip(false));
+window.addEventListener("keydown", e => keys[e.code] = true);
+window.addEventListener("keyup", e => keys[e.code] = false);
+</script>
+</body>
+</html>
